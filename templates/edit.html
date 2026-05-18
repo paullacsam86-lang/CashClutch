@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit Transaction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="topbar">
+
+    <div class="brand">
+        <h1>CashClutch System</h1>
+    </div>
+
+</div>
+
+<div class="container">
+
+    <div class="card">
+
+        <form method="POST" action="/update_transaction/{{ expense[0] }}">
+
+            <input type="number"
+                   name="amount"
+                   value="{{ expense[2] }}"
+                   required>
+
+            <input type="text"
+                   name="category"
+                   value="{{ expense[3] }}"
+                   required>
+
+            <input type="date"
+                   name="date"
+                   value="{{ expense[4] }}"
+                   required>
+
+            <select name="type">
+                <option value="income" {% if expense[5]=='income' %}selected{% endif %}>Income</option>
+                <option value="expense" {% if expense[5]=='expense' %}selected{% endif %}>Expense</option>
+            </select>
+
+            <button type="submit">Update</button>
+
+        </form>
+
+        <a href="/dashboard">Back</a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

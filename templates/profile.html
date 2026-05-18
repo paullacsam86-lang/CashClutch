@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Profile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="icon" href="{{ url_for('static', filename='logo.png') }}">
+</head>
+
+<body>
+
+<div class="topbar">
+    <h1>My Profile 👤</h1>
+</div>
+
+<div class="container">
+
+<div class="card">
+    <h3>Current Username</h3>
+    <p>{{ username }}</p>
+</div>
+
+<div class="card">
+
+    <h3>Update Profile</h3>
+
+    <form method="POST" action="/update_profile" onsubmit="return checkPasswords()">
+
+        <input type="text"
+               name="username"
+               placeholder="New Username"
+               required>
+
+        <input type="password"
+               id="password"
+               name="password"
+               placeholder="New Password"
+               required>
+
+        <input type="password"
+               id="confirm_password"
+               placeholder="Re-enter Password"
+               required>
+
+        <p id="passwordError"
+           style="color: #ff1744; font-size: 13px; font-weight: normal; display: none; margin: 4px 0;">
+            Passwords do not match.
+        </p>
+
+        <button type="submit">Update Profile</button>
+
+    </form>
+
+</div>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</div>
+
+<script>
+    function checkPasswords() {
+        const pw  = document.getElementById('password').value;
+        const cpw = document.getElementById('confirm_password').value;
+        const err = document.getElementById('passwordError');
+
+        if (pw !== cpw) {
+            err.style.display = 'block';
+            return false;
+        }
+
+        err.style.display = 'none';
+        return true;
+    }
+</script>
+
+</body>
+</html>

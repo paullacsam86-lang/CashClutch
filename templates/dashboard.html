@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CashClutch Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="icon" href="{{ url_for('static', filename='logo.png') }}">
+    <style>
+        /* CLICKABLE CARDS */
+        .card.clickable {
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+        .card.clickable:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(0,0,0,0.18);
+        }
+        .card.clickable::after {
+            content: "View history →";
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            font-size: 11px;
+            opacity: 0.75;
+            font-weight: 600;
+        }
+
+        /* MODAL OVERLAY */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 750px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to   { transform: translateY(0);    opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .modal-header h2 { margin: 0; color: #111827; font-size: 20px; }
+
+        .modal-close {
+            background: #f3f4f6;
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #374151;
+            flex-shrink: 0;
+        }
+        .modal-close:hover { background: #e5e7eb; transform: none; }
+
+        /* DATE FILTER */
+        .date-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: flex-end;
+            margin-bottom: 20px;
+            background: #f9fafb;
+            padding: 16px;
+            border-radius: 12px;
+        }
+        .date-filter label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #6b7280;
+            display: block;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .date-filter input[type="date"] { width: auto; padding: 8px 12px; margin: 0; font-size: 14px; }
+        .date-filter .quick-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .quick-btn {
+            background: white;
+            color: #374151;
+            border: 1.5px solid #d1d5db;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: auto;
+        }
+        .quick-btn:hover, .quick-btn.active {
+            background: #2d6cdf;
+            color: white;
+            border-color: #2d6cdf;
+            transform: none;
+        }
+
+        .filter-apply {
+            background: #2d6cdf;
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            width: auto;
+            align-self: flex-end;
+        }
+        .filter-apply:hover { background: #1b4fb5; transform: none; }
+
+        /* MODAL SUMMARY */
+        .modal-summary { display: flex; gap: 12px; margin-bottom: 20px; }
+        .modal-summary-card { flex: 1; padding: 14px; border-radius: 12px; text-align: center; }
+        .modal-summary-card.bal { background: #2d6cdf; color: white; }
+        .modal-summary-card.inc { background: #00c853; color: white; }
+        .modal-summary-card.exp { background: #ff1744; color: white; }
+        .modal-summary-card p { margin: 0; font-size: 12px; opacity: 0.85; font-weight: 600; color: white; }
+        .modal-summary-card h3 { margin: 4px 0 0; font-size: 18px; color: white; }
+
+        /* MODAL TABLE */
+        .modal-table-wrap { overflow-x: auto; }
+        .modal table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .modal th { background: #2d6cdf; color: white; padding: 10px 12px; text-align: left; }
+        .modal td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; display: table-cell; text-align: left; }
+        .modal tr:hover { background: #f7faff; }
+
+        .empty-state { text-align: center; padding: 40px 20px; color: #9ca3af; }
+        .empty-state span { font-size: 40px; display: block; margin-bottom: 10px; }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .badge.income  { background: #dcfce7; color: #16a34a; }
+        .badge.expense { background: #fee2e2; color: #dc2626; }
+
+        @media (max-width: 600px) {
+            .modal-summary { flex-direction: column; }
+            .date-filter   { flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="topbar">
+    <h1>CashClutch Bank 💳</h1>
+</div>
+
+<div class="container">
+
+    <h2>Welcome, {{ username }} 👋</h2>
+
+    <div class="grid">
+
+        <div class="card balance clickable" onclick="openModal('all')">
+            <h3>Balance</h3>
+            <h2>₱{{ balance }}</h2>
+        </div>
+
+        <div class="card income clickable" onclick="openModal('income')">
+            <h3>Income</h3>
+            <h2>₱{{ income_total }}</h2>
+        </div>
+
+        <div class="card expense clickable" onclick="openModal('expense')">
+            <h3>Expenses</h3>
+            <h2>₱{{ expense_total }}</h2>
+        </div>
+
+    </div>
+
+    <!-- ADD TRANSACTION -->
+    <div class="card">
+        <h3>Add Transaction</h3>
+        <form method="POST" action="/add_transaction">
+            <input type="number" name="amount" placeholder="Amount" required>
+            <input type="text"   name="category" placeholder="Category" required>
+            <input type="date"   name="date" required>
+            <select name="type" required>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+            </select>
+            <button type="submit">Add Transaction</button>
+        </form>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+        <h3>Transactions</h3>
+        <table>
+            <tr>
+                <th>Amount</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Action</th>
+            </tr>
+            {% for e in expenses %}
+            <tr>
+                <td>₱{{ e[2] }}</td>
+                <td>{{ e[3] }}</td>
+                <td>{{ e[4] }}</td>
+                <td>{{ e[5] }}</td>
+                <td>
+                    <a href="/edit_transaction/{{ e[0] }}">Edit</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <a href="/profile">Profile Settings</a>
+    <br><br>
+    <a href="/logout">Logout</a>
+
+</div>
+
+
+<!-- TRANSACTION HISTORY MODAL -->
+<div class="modal-overlay" id="txModal">
+    <div class="modal">
+
+        <div class="modal-header">
+            <h2 id="modalTitle">Transaction History</h2>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+
+        <div class="date-filter">
+            <div>
+                <label>From</label>
+                <input type="date" id="dateFrom">
+            </div>
+            <div>
+                <label>To</label>
+                <input type="date" id="dateTo">
+            </div>
+            <div>
+                <label>Quick select</label>
+                <div class="quick-btns">
+                    <button class="quick-btn" onclick="setMonth(0)">This Month</button>
+                    <button class="quick-btn" onclick="setMonth(-1)">Last Month</button>
+                    <button class="quick-btn" onclick="setMonth(-2)">2 Months Ago</button>
+                    <button class="quick-btn" onclick="setAllTime()">All Time</button>
+                </div>
+            </div>
+            <button class="filter-apply" onclick="applyFilter()">Apply</button>
+        </div>
+
+        <div class="modal-summary" id="modalSummary"></div>
+
+        <div class="modal-table-wrap">
+            <table id="modalTable">
+                <thead>
+                    <tr>
+                        <th>Amount</th><th>Category</th><th>Date</th><th>Type</th>
+                    </tr>
+                </thead>
+                <tbody id="modalBody"></tbody>
+            </table>
+            <div class="empty-state" id="emptyState" style="display:none">
+                <span>🔍</span>
+                No transactions found for this period.
+            </div>
+        </div>
+
+    </div>
+</div>
+
+
+<script>
+    const ALL_TRANSACTIONS = [
+        {% for e in expenses %}
+        {
+            id:       {{ e[0] }},
+            amount:   {{ e[2] }},
+            category: "{{ e[3] }}",
+            date:     "{{ e[4] }}",
+            type:     "{{ e[5] }}"
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    let currentFilter = 'all';
+
+    function openModal(filter) {
+        currentFilter = filter;
+        const titles = {
+            all:     '💳 All Transactions',
+            income:  '💚 Income History',
+            expense: '🔴 Expense History'
+        };
+        document.getElementById('modalTitle').textContent = titles[filter];
+        document.getElementById('txModal').classList.add('active');
+        setMonth(0);
+        applyFilter();
+    }
+
+    function closeModal() {
+        document.getElementById('txModal').classList.remove('active');
+    }
+
+    document.getElementById('txModal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
+
+    function setMonth(offset) {
+        const now = new Date();
+        const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        const year  = d.getFullYear();
+        const month = d.getMonth();
+        const first   = `${year}-${String(month+1).padStart(2,'0')}-01`;
+        const last    = new Date(year, month+1, 0);
+        const lastStr = `${year}-${String(month+1).padStart(2,'0')}-${String(last.getDate()).padStart(2,'0')}`;
+        document.getElementById('dateFrom').value = first;
+        document.getElementById('dateTo').value   = lastStr;
+        document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
+        const btns = document.querySelectorAll('.quick-btn');
+        if      (offset === 0)  btns[0].classList.add('active');
+        else if (offset === -1) btns[1].classList.add('active');
+        else if (offset === -2) btns[2].classList.add('active');
+    }
+
+    function setAllTime() {
+        document.getElementById('dateFrom').value = '2000-01-01';
+        document.getElementById('dateTo').value   = '2099-12-31';
+        document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.quick-btn')[3].classList.add('active');
+    }
+
+    function applyFilter() {
+        const from = document.getElementById('dateFrom').value;
+        const to   = document.getElementById('dateTo').value;
+
+        let rows = ALL_TRANSACTIONS.filter(t => {
+            const inRange = (!from || t.date >= from) && (!to || t.date <= to);
+            const inType  = currentFilter === 'all' || t.type === currentFilter;
+            return inRange && inType;
+        });
+
+        rows.sort((a, b) => b.date.localeCompare(a.date));
+
+        const incomeSum  = rows.filter(t => t.type === 'income' ).reduce((s,t) => s + t.amount, 0);
+        const expenseSum = rows.filter(t => t.type === 'expense').reduce((s,t) => s + t.amount, 0);
+        const balSum     = incomeSum - expenseSum;
+
+        document.getElementById('modalSummary').innerHTML = `
+            <div class="modal-summary-card bal">
+                <p>Balance</p><h3>₱${balSum.toLocaleString('en-PH', {minimumFractionDigits:2})}</h3>
+            </div>
+            <div class="modal-summary-card inc">
+                <p>Income</p><h3>₱${incomeSum.toLocaleString('en-PH', {minimumFractionDigits:2})}</h3>
+            </div>
+            <div class="modal-summary-card exp">
+                <p>Expenses</p><h3>₱${expenseSum.toLocaleString('en-PH', {minimumFractionDigits:2})}</h3>
+            </div>
+        `;
+
+        const tbody = document.getElementById('modalBody');
+        const empty = document.getElementById('emptyState');
+        const table = document.getElementById('modalTable');
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '';
+            table.style.display = 'none';
+            empty.style.display = 'block';
+        } else {
+            table.style.display = 'table';
+            empty.style.display = 'none';
+            tbody.innerHTML = rows.map(t => `
+                <tr>
+                    <td style="font-weight:bold;color:#111827;">₱${t.amount.toLocaleString('en-PH', {minimumFractionDigits:2})}</td>
+                    <td>${t.category}</td>
+                    <td>${t.date}</td>
+                    <td><span class="badge ${t.type}">${t.type}</span></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+
+</body>
+</html>
